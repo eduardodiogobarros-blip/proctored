@@ -1,0 +1,55 @@
+{
+  "examAttempt": {
+    "id": "66b522ab14a1cd98b5d3dbff",
+    "userId": "66b522b914a1cd98b5d3dc00",
+    "examId": "66b522bf14a1cd98b5d3dc01",
+    "generatedExamId": "66b522c814a1cd98b5d3dc02",
+    "startTimeInMS": 1824397834,
+    "startTime": "2025-10-01T12:00:00.000Z",
+    "submissionTimeInMS": null,
+    "submissionTime": null,
+    "needsRetake": false,
+    "questionSets": []
+  },
+  "exam": {
+    "id": "66b522bf14a1cd98b5d3dc01",
+    "config": {
+      "name": "First Exam",
+      "note": "This exam includes listening comprehension",
+      "totalTimeInS": 360,
+      "retakeTimeInS": 20
+    },
+    "questionSets": [
+      {
+        "id": "66b522d214a1cd98b5d3dc03",
+        "type": "MultipleChoice",
+        "context": null,
+        "questions": [
+          {
+            "id": "66b522e714a1cd98b5d3dc04",
+            "audio": null,
+            "text": "What happens when you open a web browser during the exam?",
+            "answers": [
+              {
+                "id": "ans-1",
+                "text": "Nothing happens, you can search for answers freely."
+              },
+              {
+                "id": "ans-2",
+                "text": "The exam pauses for 10 seconds and gives you a warning."
+              },
+              {
+                "id": "ans-3",
+                "text": "The exam terminates immediately, your token is revoked, and you must restart from the beginning."
+              },
+              {
+                "id": "ans-4",
+                "text": "Only the webcam turns off while the browser is open."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+target/
+dist/
+installers/
+.env
+*.deb
+*.rpm

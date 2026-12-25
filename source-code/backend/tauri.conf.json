@@ -1,0 +1,77 @@
+{
+  "productName": "Exam Environment",
+  "identifier": "org.freecodecamp.exam",
+  "build": {
+    "beforeDevCommand": "bun --bun run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "bun --bun run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Exam Environment",
+        "label": "main",
+        "fullscreen": false,
+        "contentProtected": true,
+        "maximized": true
+      }
+    ],
+    "macOSPrivateApi": true,
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "public.app-category.education",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "entitlements": "./Entitlements.plist",
+      "exceptionDomain": "",
+      "frameworks": [],
+      "signingIdentity": "Developer ID Application: Free Code Camp, Inc. (L33K9LWVP9)",
+      "files": {
+        "embedded.provisionprofile": "./embedded.provisionprofile"
+      }
+    },
+    "publisher": "Free Code Camp, Inc.",
+    "resources": [],
+    "targets": "all",
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer-hooks.nsh"
+      },
+      "signCommand": "relic sign --file %1 --key azure --config relic.conf"
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    },
+    "licenseFile": "../LICENSE.md"
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "exam-environment"
+        ]
+      }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQwMkZBRkI4MUY5QzZBQzQKUldURWFwd2Z1Szh2UU81ZmVJenNsTXpSQURMbUFqaDF1Rm1WOG9XUEJxYUxxa1RLalRtVm5DVVkK",
+      "endpoints": [
+        "https://exam-environment-downloads.freecodecamp.org/{{current_version}}/latest.json",
+        "https://github.com/freeCodeCamp/exam-env/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
