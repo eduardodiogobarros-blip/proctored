@@ -5,7 +5,7 @@
 2. **Camera Verification & Live Recording:** Requires an active webcam (`/dev/video0`) with a live preview modal before starting. Automatically records the exam session in `.mp4` format to `~/exam-env/exam-recordings/`.
 3. **Offline Single-Question Demo Mode:** Includes a **Generate Demo Token** button on the Login page and a single multiple-choice question for testing without backend servers.
 
-   ![Proctored Exam Environment Demo](./assets/demo.gif)
+![Proctored Exam Environment Demo](./assets/demo.gif)
 
 ---
 
