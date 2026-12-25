@@ -1,4 +1,5 @@
 # Proctored Exam Environment (Demo Build) — Installation & Development Guide
+Download **[v2.2.1 GitHub Release](https://github.com/eduardodiogobarros-blip/proctored/releases/tag/v2.2.1)**. 
 
 ## Overview of Custom Features
 1. **Browser Detection & Session Enforcement:** Checks active OS processes every 2 seconds. Prevents starting the exam while any web browser (`chrome`, `firefox`, `msedge`, `brave`, `opera`, `vivaldi`, `safari`) is open. If a browser is opened mid-exam, the recording stops, the session token is revoked, and the user is returned to the Login screen.
