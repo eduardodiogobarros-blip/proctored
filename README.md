@@ -26,12 +26,12 @@ Download pre-built packages from **[GitHub Releases (v2.2.2)](https://github.com
 3. **Install or Run from `installers/` (or [GitHub Releases v2.2.2](https://github.com)):**
    * **Using `.deb` (Recommended for Ubuntu / Debian):**
      ```bash
-     sudo apt install -y "./installers/Exam Environment_2.2.1_amd64.deb"
+     sudo apt install -y "./installers/Exam Environment_2.2.2_amd64.deb"
      ```
      *(You can safely ignore any `N: Download is performed unsandboxed as root...` notice from `apt`.)*
    * **Using `.rpm` (Fedora / RHEL / openSUSE):**
      ```bash
-     sudo rpm -i "./installers/Exam Environment-2.2.1-1.x86_64.rpm"
+     sudo rpm -i "./installers/Exam Environment-2.2.2-1.x86_64.rpm"
      ```
    * **Using the Standalone Binary:**
      ```bash
@@ -45,8 +45,8 @@ Download pre-built packages from **[GitHub Releases (v2.2.2)](https://github.com
 1. **Download the Windows Installers (`v2.2.2`):**
    * Download the Windows installer files from **[GitHub Releases (v2.2.2)](https://github.com)** (or locate them inside `installers/`).
 2. **Install or Run:**
-   * **NSIS Installer (Recommended):** Double-click `Exam Environment_2.2.1_x64-setup.exe` and follow the setup wizard.
-   * **MSI Installer:** Double-click `Exam Environment_2.2.1_x64_en-US.msi`.
+   * **NSIS Installer (Recommended):** Double-click `Exam Environment_2.2.2_x64-setup.exe` and follow the setup wizard.
+   * **MSI Installer:** Double-click `Exam Environment_2.2.2_x64_en-US.msi`.
    * **Standalone Executable:** Run `exam-env.exe` directly.
 3. **First Launch Setup:**
    * Ensure **Microsoft Edge WebView2** is installed (pre-installed on Windows 11; downloadable from Microsoft for Windows 10).

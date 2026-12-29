@@ -25,7 +25,7 @@
   "bundle": {
     "active": true,
     "category": "public.app-category.education",
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -73,5 +73,6 @@
         "https://github.com/freeCodeCamp/exam-env/releases/latest/download/latest.json"
       ]
     }
-  }
+  },
+  "version": "2.2.2"
 }
