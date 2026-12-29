@@ -1,5 +1,5 @@
 # Proctored Exam Environment (Demo Build) — Installation & Development Guide
-Download pre-built packages from **[GitHub Releases (v2.2.2)]([https://github.com](https://github.com/eduardodiogobarros-blip/proctored/releases))** or grab the latest CI builds from **[GitHub Actions](https://github.com)**.
+Download pre-built packages from **[GitHub Releases (v2.2.2)](https://github.com/eduardodiogobarros-blip/proctored/releases)** or grab the latest CI builds from **[GitHub Actions](https://github.com)**.
 
 ## Overview of Custom Features
 1. **Cross-Platform Browser Detection & Session Enforcement:** Checks active browsers every 2 seconds (`sysinfo` process scan on Linux; uncloaked visible desktop window + executable check on Windows so background WebView2/Edge helpers do not trigger false positives). Prevents starting the exam while any web browser (`chrome`, `chromium`, `firefox`, `msedge`, `brave`, `opera`, `vivaldi`, `zen`, `arc`) is open. If a browser is opened mid-exam, the recording stops, the session token is revoked, and the user is returned to the Login screen.
