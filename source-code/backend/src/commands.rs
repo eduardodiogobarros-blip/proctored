@@ -428,7 +428,7 @@ async fn try_update_url<R: Runtime>(
 
 #[tauri::command]
 pub fn has_open_browser() -> bool {
-    let mut sys = sysinfo::System::new();
+    let mut sys = sysinfo::System::new().unwrap();
     sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
     let browsers = [
         "chrome", "chromium", "firefox", "msedge",
@@ -454,7 +454,111 @@ fn get_recordings_dir() -> Result<std::path::PathBuf, String> {
 }
 
 #[cfg(target_os = "windows")]
-fn find_windows_ffmpeg() -> String {
+pub fn find_windows_ffmpeg() -> String {
+    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        let app_ffmpeg = std::path::PathBuf::from(&local_app_data)
+            .join("exam-env")
+            .join("ffmpeg")
+            .join("bin")
+            .join("ffmpeg.exe");
+        if app_ffmpeg.exists() {
+            return app_ffmpeg.to_string_lossy().to_string();
+        }
+        let winget_link = std::path::PathBuf::from(&local_app_data)
+            .join("Microsoft")
+            .join("WinGet")
+            .join("Links")
+            .join("ffmpeg.exe");
+        if winget_link.exists() {
+            return winget_link.to_string_lossy().to_string();
+        }
+        let winget_pkgs = std::path::PathBuf::from(&local_app_data)
+            .join("Microsoft")
+            .join("WinGet")
+            .join("Packages");
+        if let Ok(entries) = std::fs::read_dir(&winget_pkgs) {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().starts_with("Gyan.FFmpeg") {
+                    if let Ok(sub) = std::fs::read_dir(entry.path()) {
+                        for s in sub.flatten() {
+                            let exe = s.path().join("bin").join("ffmpeg.exe");
+                            if exe.exists() {
+                                return exe.to_string_lossy().to_string();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let c_ffmpeg = std::path::Path::new("C:\\ffmpeg\\bin\\ffmpeg.exe");
+    if c_ffmpeg.exists() {
+        return "C:\\ffmpeg\\bin\\ffmpeg.exe".to_string();
+    }
+    "ffmpeg".to_string()
+}
+
+#[cfg(target_os = "windows")]
+pub fn is_windows_ffmpeg_available() -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let bin = find_windows_ffmpeg();
+    if bin != "ffmpeg" && std::path::Path::new(&bin).exists() {
+        return true;
+    }
+    Command::new("ffmpeg")
+        .creation_flags(CREATE_NO_WINDOW)
+        .arg("-version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "windows")]
+pub fn ensure_windows_ffmpeg() {
+    if is_windows_ffmpeg_available() {
+        return;
+    }
+    let ps_script = r#"
+$Host.UI.RawUI.WindowTitle = "Exam Environment - Installing FFmpeg"
+Write-Host "Checking FFmpeg installation for camera recording..." -ForegroundColor Cyan
+$installed = $false
+if (Get-Command winget -ErrorAction SilentlyContinue) {
+    Write-Host "Downloading and installing FFmpeg via WinGet..." -ForegroundColor Yellow
+    winget install --id Gyan.FFmpeg -e --silent --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -eq 0) { $installed = $true }
+}
+if (-not $installed) {
+    Write-Host "Downloading portable FFmpeg package..." -ForegroundColor Yellow
+    $destDir = Join-Path $env:LOCALAPPDATA "exam-envfmpeg"
+    $binDir = Join-Path $destDir "bin"
+    New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+    $zipPath = Join-Path $env:TEMP "ffmpeg-essentials.zip"
+    $extractPath = Join-Path $env:TEMP "ffmpeg-extract"
+    $ffUrl = "https://www.gyan." + "dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+    Invoke-WebRequest -Uri $ffUrl -OutFile $zipPath -UseBasicParsing
+    if (Test-Path $extractPath) { Remove-Item -Recurse -Force $extractPath }
+    Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
+    $exe = Get-ChildItem -Path $extractPath -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
+    if ($exe) {
+        Copy-Item $exe.FullName -Destination (Join-Path $binDir "ffmpeg.exe") -Force
+        Write-Host "FFmpeg installed successfully!" -ForegroundColor Green
+    }
+    Remove-Item -Force $zipPath -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force $extractPath -ErrorAction SilentlyContinue
+}
+Start-Sleep -Seconds 2
+"#;
+    let _ = Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script])
+        .status();
+}
+
+#[cfg(target_os = "windows")]
+#[allow(dead_code)]
+fn _unused_find_windows_ffmpeg_old() -> String {
     if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
         let winget_link = std::path::PathBuf::from(&local_app_data)
             .join("Microsoft")

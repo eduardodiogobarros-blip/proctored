@@ -22,6 +22,11 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: source-code
+
       - name: Install dependencies & Build Tauri
         env:
           ENVIRONMENT: development
