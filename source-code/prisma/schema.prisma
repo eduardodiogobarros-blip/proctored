@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = "mongodb://localhost:27017/exam"
+}
+
+type ExamEnvironmentConfig {
+  name                 String   @default("")
+  note                 String   @default("")
+  tags                 String[]
+  totalTimeInSeconds   Int      @default(0)
+  questionSets         Json[]
+  retakeTimeInSeconds  Int      @default(0)
+  passingPercent       Float    @default(0)
+}
+
+type ExamEnvironmentAnswer {
+  id        String  @default("")
+  text      String  @default("")
+  isCorrect Boolean @default(false)
+}
+
+type ExamEnvironmentMultipleChoiceQuestion {
+  id             String                  @default("")
+  text           String                  @default("")
+  tags           String[]
+  deprecated     Boolean                 @default(false)
+  submissionTime DateTime?
+  audio          Json?
+  answers        ExamEnvironmentAnswer[]
+}
+
+type ExamEnvironmentQuestionSet {
+  id        String                                  @default("")
+  type      String                                  @default("MultipleChoice")
+  context   String?
+  questions ExamEnvironmentMultipleChoiceQuestion[]
+}
+
+model ExamEnvironmentExam {
+  id           String                       @id @default(auto()) @map("_id") @db.ObjectId
+  version      Int                          @default(1)
+  deprecated   Boolean                      @default(false)
+  config       ExamEnvironmentConfig
+  questionSets ExamEnvironmentQuestionSet[]
+  prerequisites String[]
+}
+
+type ExamEnvironmentMultipleChoiceQuestionAttempt {
+  id             String    @default("")
+  answer         String?
+  submissionTime DateTime?
+}
+
+type ExamEnvironmentQuestionSetAttempt {
+  id        String                                         @default("")
+  questions ExamEnvironmentMultipleChoiceQuestionAttempt[]
+}
+
+model ExamEnvironmentExamAttempt {
+  id             String                            @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String                            @default("")
+  examId         String                            @default("")
+  startTime      DateTime                          @default(now())
+  submissionTime DateTime?
+  questionSets   ExamEnvironmentQuestionSetAttempt[]
+}
