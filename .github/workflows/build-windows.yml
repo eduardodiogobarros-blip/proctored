@@ -30,10 +30,28 @@ jobs:
           copy sample.env .env
           bun install
           bunx prisma generate --schema=./prisma/schema.prisma
-          bun -e "const fs = require('fs'); const p = 'backend/tauri.conf.json'; const c = JSON.parse(fs.readFileSync(p, 'utf8')); c.bundle.windows.signCommand = null; fs.writeFileSync(p, JSON.stringify(c, null, 2));"
+          bun -e "
+            const fs = require('fs');
+            const p = 'backend/tauri.conf.json';
+            const c = JSON.parse(fs.readFileSync(p, 'utf8'));
+            c.bundle.windows.signCommand = null;
+            c.bundle.createUpdaterArtifacts = false;
+            if (!fs.existsSync('LICENSE.md')) {
+              if (fs.existsSync('../LICENSE.md')) {
+                fs.copyFileSync('../LICENSE.md', 'LICENSE.md');
+              } else {
+                delete c.bundle.licenseFile;
+              }
+            }
+            if (!fs.existsSync('backend/installer-hooks.nsh')) {
+              delete c.bundle.windows.nsis;
+            }
+            fs.writeFileSync(p, JSON.stringify(c, null, 2));
+          "
           bun run tauri build
 
       - name: Upload Windows Installers
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-installers
