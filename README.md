@@ -1,5 +1,5 @@
 # Proctored Exam Environment (Demo Build) — Installation & Development Guide
-Download this repository (or grab pre-built packages from **[GitHub Releases](https://github.com)** and **[GitHub Actions](https://github.com)**).
+Download pre-built packages from **[GitHub Releases (v2.2.2)](https://github.com)** or grab the latest CI builds from **[GitHub Actions](https://github.com)**.
 
 ## Overview of Custom Features
 1. **Cross-Platform Browser Detection & Session Enforcement:** Checks active browsers every 2 seconds (`sysinfo` process scan on Linux; uncloaked visible desktop window + executable check on Windows so background WebView2/Edge helpers do not trigger false positives). Prevents starting the exam while any web browser (`chrome`, `chromium`, `firefox`, `msedge`, `brave`, `opera`, `vivaldi`, `zen`, `arc`) is open. If a browser is opened mid-exam, the recording stops, the session token is revoked, and the user is returned to the Login screen.
@@ -23,12 +23,12 @@ Download this repository (or grab pre-built packages from **[GitHub Releases](ht
    sudo apt remove --purge -y exam-environment exam-env 2>/dev/null || true
    rm -rf ~/exam-env
    ```
-3. **Install or Run from `installers/`:**
+3. **Install or Run from `installers/` (or [GitHub Releases v2.2.2](https://github.com)):**
    * **Using `.deb` (Recommended for Ubuntu / Debian):**
      ```bash
      sudo apt install -y "./installers/Exam Environment_2.2.1_amd64.deb"
      ```
-     *(Then launch **Exam Environment** from your Applications menu or run `exam-env` in the terminal).*
+     *(You can safely ignore any `N: Download is performed unsandboxed as root...` notice from `apt`.)*
    * **Using `.rpm` (Fedora / RHEL / openSUSE):**
      ```bash
      sudo rpm -i "./installers/Exam Environment-2.2.1-1.x86_64.rpm"
@@ -38,10 +38,12 @@ Download this repository (or grab pre-built packages from **[GitHub Releases](ht
      chmod +x ./installers/exam-env-linux-x86_64
      ./installers/exam-env-linux-x86_64
      ```
+4. **Launch the Application:**
+   * Open your Ubuntu **Applications** menu and click **Exam Environment**, or run `exam-env` in your terminal.
 
 ### Windows (Windows 10 / 11)
-1. **Locate the Windows Installer:**
-   Open the Windows subfolder inside `installers/` (or download the latest `windows-installers` artifact from **[GitHub Actions](https://github.com)**).
+1. **Download the Windows Installers (`v2.2.2`):**
+   * Download the Windows installer files from **[GitHub Releases (v2.2.2)](https://github.com)** (or locate them inside `installers/`).
 2. **Install or Run:**
    * **NSIS Installer (Recommended):** Double-click `Exam Environment_2.2.1_x64-setup.exe` and follow the setup wizard.
    * **MSI Installer:** Double-click `Exam Environment_2.2.1_x64_en-US.msi`.
