@@ -428,12 +428,19 @@ async fn try_update_url<R: Runtime>(
 
 #[tauri::command]
 pub fn has_open_browser() -> bool {
-    let mut sys = sysinfo::System::new().unwrap();
+    let mut sys = sysinfo::System::new();
     sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-    let browsers = ["chrome", "chromium", "firefox", "msedge", "brave", "opera", "vivaldi", "safari"];
+    let browsers = [
+        "chrome", "chromium", "firefox", "msedge",
+        "brave", "opera", "vivaldi", "safari", "arc", "zen"
+    ];
     sys.processes().values().any(|p| {
         let name = p.name().to_string_lossy().to_lowercase();
-        browsers.iter().any(|&b| name.contains(b))
+        if name.contains("webview") || name.contains("crashpad") || name.contains("installer") {
+            return false;
+        }
+        let stem = name.strip_suffix(".exe").unwrap_or(&name);
+        browsers.iter().any(|&b| stem == b)
     })
 }
 
@@ -447,25 +454,66 @@ fn get_recordings_dir() -> Result<std::path::PathBuf, String> {
 }
 
 #[cfg(target_os = "windows")]
-fn get_windows_camera_name() -> Result<String, String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-    let output = Command::new("ffmpeg")
-        .creation_flags(CREATE_NO_WINDOW)
-        .args(["-list_devices", "true", "-f", "dshow", "-i", "dummy"])
-        .output()
-        .map_err(|e| format!("Failed to run ffmpeg: {e}"))?;
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    for line in stderr.lines() {
-        if line.contains("(video)") {
-            if let Some(start) = line.find('"') {
-                if let Some(end) = line[start + 1..].find('"') {
-                    return Ok(line[start + 1..start + 1 + end].to_string());
+fn find_windows_ffmpeg() -> String {
+    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        let winget_link = std::path::PathBuf::from(&local_app_data)
+            .join("Microsoft")
+            .join("WinGet")
+            .join("Links")
+            .join("ffmpeg.exe");
+        if winget_link.exists() {
+            return winget_link.to_string_lossy().to_string();
+        }
+        let winget_pkgs = std::path::PathBuf::from(&local_app_data)
+            .join("Microsoft")
+            .join("WinGet")
+            .join("Packages");
+        if let Ok(entries) = std::fs::read_dir(&winget_pkgs) {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().starts_with("Gyan.FFmpeg") {
+                    if let Ok(sub) = std::fs::read_dir(entry.path()) {
+                        for s in sub.flatten() {
+                            let exe = s.path().join("bin").join("ffmpeg.exe");
+                            if exe.exists() {
+                                return exe.to_string_lossy().to_string();
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-    Err("No DirectShow video camera found on Windows".to_string())
+    let c_ffmpeg = std::path::Path::new("C:\\ffmpeg\\bin\\ffmpeg.exe");
+    if c_ffmpeg.exists() {
+        return "C:\\ffmpeg\\bin\\ffmpeg.exe".to_string();
+    }
+    "ffmpeg".to_string()
+}
+
+#[cfg(target_os = "windows")]
+fn get_windows_camera_name(ffmpeg_bin: &str) -> Result<String, String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let output = Command::new(ffmpeg_bin)
+        .creation_flags(CREATE_NO_WINDOW)
+        .args(["-list_devices", "true", "-f", "dshow", "-i", "dummy"])
+        .output()
+        .map_err(|e| format!("Failed to run ffmpeg ({ffmpeg_bin}): {e}"))?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let mut devices = Vec::new();
+    for line in stderr.lines() {
+        if line.contains("(video)") {
+            if let Some(start) = line.find('"') {
+                if let Some(end) = line[start + 1..].find('"') {
+                    devices.push(line[start + 1..start + 1 + end].to_string());
+                }
+            }
+        }
+    }
+    if let Some(droid) = devices.iter().find(|d| d.to_lowercase().contains("droidcam")) {
+        return Ok(droid.clone());
+    }
+    devices.into_iter().next().ok_or_else(|| "No DirectShow video camera found on Windows".to_string())
 }
 
 fn build_ffmpeg_command() -> Result<Command, String> {
@@ -473,10 +521,11 @@ fn build_ffmpeg_command() -> Result<Command, String> {
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
-        let cam = get_windows_camera_name()?;
-        let mut cmd = Command::new("ffmpeg");
+        let ffmpeg_bin = find_windows_ffmpeg();
+        let cam = get_windows_camera_name(&ffmpeg_bin)?;
+        let mut cmd = Command::new(&ffmpeg_bin);
         cmd.creation_flags(CREATE_NO_WINDOW);
-        cmd.args(["-f", "dshow", "-i", &format!("video={}", cam)]);
+        cmd.args(["-f", "dshow", "-rtbufsize", "100M", "-i", &format!("video={}", cam)]);
         Ok(cmd)
     }
     #[cfg(not(target_os = "windows"))]
