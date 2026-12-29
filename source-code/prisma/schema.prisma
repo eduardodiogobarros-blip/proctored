@@ -12,9 +12,15 @@ type ExamEnvironmentConfig {
   note                 String   @default("")
   tags                 String[]
   totalTimeInSeconds   Int      @default(0)
+  totalTimeInS         Int      @default(0)
   questionSets         Json[]
   retakeTimeInSeconds  Int      @default(0)
   passingPercent       Float    @default(0)
+}
+
+type ExamEnvironmentAudio {
+  url      String  @default("")
+  captions String?
 }
 
 type ExamEnvironmentAnswer {
@@ -29,7 +35,7 @@ type ExamEnvironmentMultipleChoiceQuestion {
   tags           String[]
   deprecated     Boolean                 @default(false)
   submissionTime DateTime?
-  audio          Json?
+  audio          ExamEnvironmentAudio?
   answers        ExamEnvironmentAnswer[]
 }
 
@@ -52,6 +58,7 @@ model ExamEnvironmentExam {
 type ExamEnvironmentMultipleChoiceQuestionAttempt {
   id             String    @default("")
   answer         String?
+  answers        String[]
   submissionTime DateTime?
 }
 
