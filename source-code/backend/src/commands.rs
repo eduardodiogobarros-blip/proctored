@@ -430,42 +430,63 @@ async fn try_update_url<R: Runtime>(
 fn has_visible_browser_window() -> bool {
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
-    use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows_sys::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM};
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible,
+        EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible,
     };
 
     unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
         unsafe {
-            if IsWindowVisible(hwnd) == 0 {
+            if IsWindowVisible(hwnd) == 0 || GetWindowTextLengthW(hwnd) == 0 {
                 return 1;
             }
-            let len = GetWindowTextLengthW(hwnd);
-            if len == 0 {
+            let mut cloaked: u32 = 0;
+            let hr = DwmGetWindowAttribute(
+                hwnd,
+                DWMWA_CLOAKED as u32,
+                &mut cloaked as *mut u32 as *mut _,
+                std::mem::size_of::<u32>() as u32,
+            );
+            if hr == 0 && cloaked != 0 {
                 return 1;
             }
-            let mut buf = vec![0u16; (len + 1) as usize];
-            let copied = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
-            if copied > 0 {
-                let title = OsString::from_wide(&buf[..copied as usize])
-                    .to_string_lossy()
-                    .to_lowercase();
-                let browser_titles = [
-                    "google chrome",
-                    "microsoft edge",
-                    "mozilla firefox",
-                    "brave",
-                    "opera",
-                    "vivaldi",
-                    "tor browser",
-                ];
-                if browser_titles
-                    .iter()
-                    .any(|&b| title == b || title.ends_with(&format!(" - {b}")) || title.ends_with(&format!(" — {b}")))
-                {
-                    let found = &mut *(lparam as *mut bool);
-                    *found = true;
-                    return 0;
+
+            let mut pid: u32 = 0;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            if pid == 0 || pid == std::process::id() {
+                return 1;
+            }
+
+            let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if !handle.is_null() {
+                let mut buf = [0u16; 512];
+                let mut size = buf.len() as u32;
+                let ok = QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &mut size);
+                CloseHandle(handle);
+                if ok != 0 && size > 0 {
+                    let full_path = OsString::from_wide(&buf[..size as usize])
+                        .to_string_lossy()
+                        .to_lowercase();
+                    let exe_name = full_path.rsplit('\\').next().unwrap_or("");
+                    let browser_exes = [
+                        "chrome.exe",
+                        "msedge.exe",
+                        "firefox.exe",
+                        "brave.exe",
+                        "opera.exe",
+                        "vivaldi.exe",
+                        "zen.exe",
+                        "arc.exe",
+                    ];
+                    if browser_exes.contains(&exe_name) {
+                        let found = &mut *(lparam as *mut bool);
+                        *found = true;
+                        return 0;
+                    }
                 }
             }
             1

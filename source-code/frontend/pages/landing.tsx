@@ -1,6 +1,6 @@
 import { createRoute } from "@tanstack/react-router";
 import { Center, Flex, Text, Heading, Spinner, Box, Button as ChakraButton, Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalFooter, useDisclosure } from "@chakra-ui/react";
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Button, Spacer } from "@freecodecamp/ui";
 import { ProtectedRoute } from "../components/protected-route";
 import { Header } from "../components/header";
@@ -18,6 +18,8 @@ function LandingParent({ examsQuery, req, children }: { examsQuery: UseQueryResu
   const { flashKind, flashMessage } = LandingRoute.useSearch();
   const { hasBrowserOpen, isCameraReady, detectedCameras, cameraError, scanForCameras, requestCameraPermission, streamRef, mediaStream } = req;
   const { isOpen, onOpen, onClose } = useDisclosure({ defaultIsOpen: true });
+  const [isFeedValid, setIsFeedValid] = useState(false);
+  const isCameraVerified = isCameraReady && isFeedValid;
   const modalVid = useRef<HTMLVideoElement | null>(null);
   const cardVid = useRef<HTMLVideoElement | null>(null);
 
@@ -47,17 +49,17 @@ function LandingParent({ examsQuery, req, children }: { examsQuery: UseQueryResu
             <Text mb={3}>Grant access to your webcam and verify the video feed below before continuing.</Text>
             {cameraError && <Text color="fcc.danger" fontSize="sm" mb={3}>{cameraError}</Text>}
             <Box bg="black" borderRadius="md" overflow="hidden" height="200px" display="flex" alignItems="center" justifyContent="center" position="relative">
-              {!isCameraReady && <Text color="gray.400" fontSize="sm" position="absolute">Camera off — click Grant Camera Permission</Text>}
-              <CameraPreview stream={mediaStream} />
+              {!isCameraVerified && <Text color="gray.400" fontSize="sm" position="absolute">Camera off — click Grant Camera Permission</Text>}
+              <CameraPreview stream={mediaStream} active={isCameraReady} onFrameValid={setIsFeedValid} />
             </Box>
           </ModalBody>
           <ModalFooter gap={3}>
-            {!isCameraReady ? (
+            {!isCameraVerified ? (
               <ChakraButton colorScheme="blue" onClick={async () => { const s = await requestCameraPermission(); if (s && modalVid.current) { modalVid.current.srcObject = s; modalVid.current.play().catch(() => {}); } }}>
                 Grant Camera Permission
               </ChakraButton>
             ) : (
-              <ChakraButton colorScheme="green" onClick={onClose}>Confirm Camera & Continue</ChakraButton>
+              <ChakraButton colorScheme="green" isDisabled={!isFeedValid} onClick={onClose}>{isFeedValid ? "Confirm Camera & Continue" : "Waiting for Live Video..."}</ChakraButton>
             )}
             <ChakraButton variant="ghost" onClick={onClose}>Close</ChakraButton>
           </ModalFooter>
@@ -76,7 +78,7 @@ function LandingParent({ examsQuery, req, children }: { examsQuery: UseQueryResu
             <Text color={!hasBrowserOpen ? "green.400" : "fcc.danger"}>{!hasBrowserOpen ? "✓ No web browsers open" : "✗ Close all web browsers to unlock the exam"}</Text>
             <Flex alignItems="center" justifyContent="space-between" mt={2}>
               <Box>
-                <Text color={isCameraReady ? "green.400" : "fcc.danger"}>{isCameraReady ? "✓ Camera active and permitted" : `✗ Camera access required (${detectedCameras.length} camera(s) detected)`}</Text>
+                <Text color={isCameraVerified ? "green.400" : "fcc.danger"}>{isCameraVerified ? "✓ Camera active and permitted" : isCameraReady ? "✗ Camera feed is black or inactive — check your camera" : `✗ Camera access required (${detectedCameras.length} camera(s) detected)`}</Text>
                 {cameraError && <Text fontSize="xs" color="fcc.danger">{cameraError}</Text>}
               </Box>
               <Flex gap={2}>
@@ -86,7 +88,7 @@ function LandingParent({ examsQuery, req, children }: { examsQuery: UseQueryResu
             </Flex>
             {isCameraReady && (
               <Box mt={3} bg="black" borderRadius="md" overflow="hidden" width="240px" height="135px" borderWidth="1px" borderColor="green.400">
-                <CameraPreview stream={mediaStream} />
+                <CameraPreview stream={mediaStream} active={isCameraReady} onFrameValid={setIsFeedValid} />
               </Box>
             )}
           </Box>
