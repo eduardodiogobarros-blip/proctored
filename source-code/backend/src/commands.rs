@@ -437,16 +437,63 @@ pub fn has_open_browser() -> bool {
     })
 }
 
-#[tauri::command]
-pub fn save_exam_video(filename: String, video_bytes: Vec<u8>) -> Result<String, String> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+fn get_recordings_dir() -> Result<std::path::PathBuf, String> {
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_else(|_| ".".to_string());
     let dir = std::path::PathBuf::from(home).join("exam-env").join("exam-recordings");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+#[cfg(target_os = "windows")]
+fn get_windows_camera_name() -> Result<String, String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let output = Command::new("ffmpeg")
+        .creation_flags(CREATE_NO_WINDOW)
+        .args(["-list_devices", "true", "-f", "dshow", "-i", "dummy"])
+        .output()
+        .map_err(|e| format!("Failed to run ffmpeg: {e}"))?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    for line in stderr.lines() {
+        if line.contains("(video)") {
+            if let Some(start) = line.find('"') {
+                if let Some(end) = line[start + 1..].find('"') {
+                    return Ok(line[start + 1..start + 1 + end].to_string());
+                }
+            }
+        }
+    }
+    Err("No DirectShow video camera found on Windows".to_string())
+}
+
+fn build_ffmpeg_command() -> Result<Command, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let cam = get_windows_camera_name()?;
+        let mut cmd = Command::new("ffmpeg");
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.args(["-f", "dshow", "-i", &format!("video={}", cam)]);
+        Ok(cmd)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mut cmd = Command::new("ffmpeg");
+        cmd.args(["-f", "v4l2", "-i", "/dev/video0"]);
+        Ok(cmd)
+    }
+}
+
+#[tauri::command]
+pub fn save_exam_video(filename: String, video_bytes: Vec<u8>) -> Result<String, String> {
+    let dir = get_recordings_dir()?;
     let file_path = dir.join(filename);
     std::fs::write(&file_path, video_bytes).map_err(|e| e.to_string())?;
     Ok(file_path.to_string_lossy().to_string())
 }
-
 
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
@@ -456,11 +503,9 @@ static RECORDING_PROCESS: Mutex<Option<Child>> = Mutex::new(None);
 
 #[tauri::command]
 pub fn get_camera_frame() -> Result<String, String> {
-    // Capture 1 single JPEG frame from /dev/video0 via ffmpeg
-    let output = Command::new("ffmpeg")
+    let mut cmd = build_ffmpeg_command()?;
+    let output = cmd
         .args([
-            "-f", "v4l2",
-            "-i", "/dev/video0",
             "-frames:v", "1",
             "-vf", "scale=480:-1",
             "-f", "image2pipe",
@@ -473,7 +518,7 @@ pub fn get_camera_frame() -> Result<String, String> {
         .map_err(|e| e.to_string())?;
 
     if output.stdout.is_empty() {
-        return Err("No frame captured from /dev/video0".to_string());
+        return Err("No frame captured from camera".to_string());
     }
 
     let b64 = general_purpose::STANDARD.encode(&output.stdout);
@@ -487,21 +532,17 @@ pub fn start_exam_recording(exam_id: String) -> Result<String, String> {
         return Ok("Already recording".to_string());
     }
 
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let dir = std::path::PathBuf::from(home).join("exam-env").join("exam-recordings");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-
+    let dir = get_recordings_dir()?;
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
     let file_path = dir.join(format!("exam-{}-{}.mp4", exam_id, timestamp));
 
-    let child = Command::new("ffmpeg")
+    let mut cmd = build_ffmpeg_command()?;
+    let child = cmd
         .args([
             "-y",
-            "-f", "v4l2",
-            "-i", "/dev/video0",
             "-c:v", "libx264",
             "-preset", "ultrafast",
             "-pix_fmt", "yuv420p",
