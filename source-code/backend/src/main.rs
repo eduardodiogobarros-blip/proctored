@@ -131,9 +131,6 @@ fn main() {
         ])
         .manage(sentry_state)
         .setup(|app| {
-            #[cfg(target_os = "windows")]
-            commands::ensure_windows_ffmpeg();
-
             // Deep Link for app is registered during runtime as well as install,
             // because this is the only way to use deep links during development.
             // Deep-link registration can fail on minimal Linux environments that

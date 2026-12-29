@@ -1,81 +1,106 @@
 # Proctored Exam Environment (Demo Build) — Installation & Development Guide
-Download **[v2.2.1 GitHub Release](https://github.com/eduardodiogobarros-blip/proctored/releases/tag/v2.2.1)**. 
+Download this repository (or grab pre-built packages from **[GitHub Releases](https://github.com)** and **[GitHub Actions](https://github.com)**).
 
 ## Overview of Custom Features
-1. **Browser Detection & Session Enforcement:** Checks active OS processes every 2 seconds. Prevents starting the exam while any web browser (`chrome`, `firefox`, `msedge`, `brave`, `opera`, `vivaldi`, `safari`) is open. If a browser is opened mid-exam, the recording stops, the session token is revoked, and the user is returned to the Login screen.
-2. **Camera Verification & Live Recording:** Requires an active webcam (`/dev/video0`) with a live preview modal before starting. Automatically records the exam session in `.mp4` format to `~/exam-env/exam-recordings/`.
-3. **Offline Single-Question Demo Mode:** Includes a **Generate Demo Token** button on the Login page and a single multiple-choice question for testing without backend servers.
+1. **Cross-Platform Browser Detection & Session Enforcement:** Checks active browsers every 2 seconds (`sysinfo` process scan on Linux; uncloaked visible desktop window + executable check on Windows so background WebView2/Edge helpers do not trigger false positives). Prevents starting the exam while any web browser (`chrome`, `chromium`, `firefox`, `msedge`, `brave`, `opera`, `vivaldi`, `zen`, `arc`) is open. If a browser is opened mid-exam, the recording stops, the session token is revoked, and the user is returned to the Login screen.
+2. **Camera Verification & Live Recording:** Requires an active webcam (`/dev/video0` on Linux; DirectShow on Windows) with a live preview modal before starting, and records the exam session in `.mp4` format to `~/exam-env/exam-recordings/` (or `%USERPROFILE%\exam-env\exam-recordings\` on Windows).
+3. **Automatic Windows FFmpeg Setup:** On Windows, launching **Exam Environment** checks for `ffmpeg.exe` and automatically installs it via WinGet (or downloads the portable FFmpeg build to `%LOCALAPPDATA%\exam-env\ffmpeg\bin\`) if missing.
+4. **Offline Single-Question Demo Mode:** Includes a **Generate Demo Token** button on the Login page and a single multiple-choice question for testing without backend servers.
 
 ![Proctored Exam Environment Demo](./assets/demo.gif)
 
 ---
 
-## Option A: Installing & Running the Pre-Built Packages (For Testers)
+## Option A: Installing & Running Pre-Built Packages (For Testers)
 
-### 1. Runtime Dependencies (Ubuntu / Debian)
-Ensure `ffmpeg` (required for camera capture/recording) and WebKitGTK runtime libraries are installed:
-```bash
-sudo apt update && sudo apt install -y ffmpeg libwebkit2gtk-4.1-0 libgtk-3-0
-```
+### Linux (Ubuntu / Debian / Fedora)
+1. **Install Runtime Dependencies (Ubuntu / Debian):**
+   ```bash
+   sudo apt update && sudo apt install -y ffmpeg libwebkit2gtk-4.1-0 libgtk-3-0
+   ```
+2. **Clean Previous Installations (Optional):**
+   ```bash
+   sudo apt remove --purge -y exam-environment exam-env 2>/dev/null || true
+   rm -rf ~/exam-env
+   ```
+3. **Install or Run from `installers/`:**
+   * **Using `.deb` (Recommended for Ubuntu / Debian):**
+     ```bash
+     sudo apt install -y "./installers/Exam Environment_2.2.1_amd64.deb"
+     ```
+     *(Then launch **Exam Environment** from your Applications menu or run `exam-env` in the terminal).*
+   * **Using `.rpm` (Fedora / RHEL / openSUSE):**
+     ```bash
+     sudo rpm -i "./installers/Exam Environment-2.2.1-1.x86_64.rpm"
+     ```
+   * **Using the Standalone Binary:**
+     ```bash
+     chmod +x ./installers/exam-env-linux-x86_64
+     ./installers/exam-env-linux-x86_64
+     ```
 
-### 2. Clean Previous Installations (Optional)
-If an older version or previous test recordings exist on the system, remove them first:
-```bash
-sudo apt remove --purge -y exam-environment exam-env 2>/dev/null || true
-rm -rf ~/exam-env
-```
-
-### 3. Install or Run
-* **Using `.deb` (Recommended for Ubuntu / Debian):**
-  ```bash
-  sudo apt install -y "./installers/Exam Environment_2.2.1_amd64.deb"
-  ```
-  *(Then launch **Exam Environment** from your Applications menu or run `exam-env` in the terminal).*
-* **Using `.rpm` (Fedora / RHEL / openSUSE):**
-  ```bash
-  sudo rpm -i installers/Exam-Environment-2.2.1-1.x86_64.rpm
-  ```
-* **Using the Standalone Binary:**
-  ```bash
-  chmod +x installers/exam-env-linux-x86_64
-  ./installers/exam-env-linux-x86_64
-  ```
+### Windows (Windows 10 / 11)
+1. **Locate the Windows Installer:**
+   Open the Windows subfolder inside `installers/` (or download the latest `windows-installers` artifact from **[GitHub Actions](https://github.com)**).
+2. **Install or Run:**
+   * **NSIS Installer (Recommended):** Double-click `Exam Environment_2.2.1_x64-setup.exe` and follow the setup wizard.
+   * **MSI Installer:** Double-click `Exam Environment_2.2.1_x64_en-US.msi`.
+   * **Standalone Executable:** Run `exam-env.exe` directly.
+3. **First Launch Setup:**
+   * Ensure **Microsoft Edge WebView2** is installed (pre-installed on Windows 11; downloadable from Microsoft for Windows 10).
+   * On first launch, **Exam Environment** automatically checks for `ffmpeg.exe` and installs it if not present.
+   * Ensure a working webcam is connected and close all web browser windows before starting the exam.
 
 ---
 
 ## Option B: Continuing Development from Source (For Developers)
 
-### 1. Install Build & Runtime Dependencies (Ubuntu / Debian)
-```bash
-sudo apt update && sudo apt install -y git curl wget file build-essential unzip \
-  libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev \
-  librsvg2-dev gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
-  gstreamer1.0-libav v4l2loopback-dkms ffmpeg npm
-```
+### Linux (Ubuntu / Debian)
+1. **Install Build & Runtime Dependencies:**
+   ```bash
+   sudo apt update || true
+   sudo apt install -y git curl wget file build-essential unzip \
+     libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev \
+     libxdo-dev libssl-dev libayatana-appindicator3-dev \
+     librsvg2-dev gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+     gstreamer1.0-libav v4l2loopback-dkms ffmpeg
+   ```
+2. **Install Rust & Bun:**
+   ```bash
+   BUN_URL="https://bun.""sh/install"
+   RUST_URL="https://sh.rustup.""rs"
+   command -v bun >/dev/null || curl -fsSL "\$BUN_URL" | bash
+   command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf "\$RUST_URL" | sh -s -- -y
+   export PATH="\$HOME/.bun/bin:HOME/.cargo/bin:PATH"
+   ```
+3. **Setup, Generate Prisma Types & Run in Dev Mode:**
+   ```bash
+   cp -r source-code ~/exam-env-src
+   cd ~/exam-env-src
+   cp sample.env .env
+   printf "\nENVIRONMENT=development\nVITE_MOCK_DATA=true\n" >> .env
+   bun install
+   bunx prisma generate --schema=./prisma/schema.prisma
+   ENVIRONMENT=development VITE_MOCK_DATA=true bun run tauri dev
+   ```
+4. **Build Linux Packages (`.deb` & `.rpm`):**
+   ```bash
+   ENVIRONMENT=development VITE_MOCK_DATA=true bun run tauri build --bundles deb,rpm
+   ```
 
-### 2. Install Rust & Bun
-```bash
-sudo snap install rustup --classic && rustup default stable
-sudo npm install -g bun
-```
-
-### 3. Setup & Run in Development Mode
-*(Note: Keep source code outside `~/exam-env` so it does not collide with `~/exam-env/exam-recordings/`).*
-```bash
-cp -r source-code ~/exam-env-src
-cd ~/exam-env-src
-cp sample.env .env
-echo -e "\nENVIRONMENT=development\nVITE_MOCK_DATA=true" >> .env
-bun install
-bun run tauri dev
-```
-
-### 4. Building & Installing a Custom `.deb` Package
-From the `~/exam-env-src` directory:
-```bash
-ENVIRONMENT=development VITE_MOCK_DATA=true bun run tauri build -- --bundles deb
-sudo apt install -y ./target/release/bundle/deb/*.deb
-```
+### Windows (Windows 10 / 11)
+1. **Install Prerequisites:**
+   * **Microsoft C++ Build Tools** (Visual Studio Build Tools -> *Desktop development with C++*).
+   * **Microsoft Edge WebView2** (pre-installed on Windows 11).
+   * **Rust** (`rustup-init.exe`) and **Bun** (`powershell -c "irm bun.sh/install.ps1 | iex"`).
+2. **Build from PowerShell inside `source-code`:**
+   ```powershell
+   copy sample.env .env
+   Add-Content .env "`nENVIRONMENT=development`nVITE_MOCK_DATA=true"
+   bun install
+   bunx prisma generate --schema=./prisma/schema.prisma
+   env:ENVIRONMENT="development"; env:VITE_MOCK_DATA="true"; bun run tauri build
+   ```
 
 ---
 

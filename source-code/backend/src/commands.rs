@@ -426,301 +426,27 @@ async fn try_update_url<R: Runtime>(
         })
 }
 
-#[cfg(target_os = "windows")]
-fn has_visible_browser_window() -> bool {
-    use std::ffi::OsString;
-    use std::os::windows::ffi::OsStringExt;
-    use windows_sys::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM};
-    use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
-    use windows_sys::Win32::System::Threading::{
-        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
-    };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible,
-    };
-
-    unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
-        unsafe {
-            if IsWindowVisible(hwnd) == 0 || GetWindowTextLengthW(hwnd) == 0 {
-                return 1;
-            }
-            let mut cloaked: u32 = 0;
-            let hr = DwmGetWindowAttribute(
-                hwnd,
-                DWMWA_CLOAKED as u32,
-                &mut cloaked as *mut u32 as *mut _,
-                std::mem::size_of::<u32>() as u32,
-            );
-            if hr == 0 && cloaked != 0 {
-                return 1;
-            }
-
-            let mut pid: u32 = 0;
-            GetWindowThreadProcessId(hwnd, &mut pid);
-            if pid == 0 || pid == std::process::id() {
-                return 1;
-            }
-
-            let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-            if !handle.is_null() {
-                let mut buf = [0u16; 512];
-                let mut size = buf.len() as u32;
-                let ok = QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &mut size);
-                CloseHandle(handle);
-                if ok != 0 && size > 0 {
-                    let full_path = OsString::from_wide(&buf[..size as usize])
-                        .to_string_lossy()
-                        .to_lowercase();
-                    let exe_name = full_path.rsplit('\\').next().unwrap_or("");
-                    let browser_exes = [
-                        "chrome.exe",
-                        "msedge.exe",
-                        "firefox.exe",
-                        "brave.exe",
-                        "opera.exe",
-                        "vivaldi.exe",
-                        "zen.exe",
-                        "arc.exe",
-                    ];
-                    if browser_exes.contains(&exe_name) {
-                        let found = &mut *(lparam as *mut bool);
-                        *found = true;
-                        return 0;
-                    }
-                }
-            }
-            1
-        }
-    }
-
-    let mut found = false;
-    unsafe {
-        EnumWindows(Some(enum_proc), &mut found as *mut bool as LPARAM);
-    }
-    found
-}
-
 #[tauri::command]
 pub fn has_open_browser() -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        return has_visible_browser_window();
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let mut sys = sysinfo::System::new().unwrap();
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-        let browsers = ["chrome", "chromium", "firefox", "msedge", "brave", "opera", "vivaldi", "safari"];
-        sys.processes().values().any(|p| {
-            let name = p.name().to_string_lossy().to_lowercase();
-            browsers.iter().any(|&b| name.contains(b))
-        })
-    }
-}
-
-fn get_recordings_dir() -> Result<std::path::PathBuf, String> {
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_else(|_| ".".to_string());
-    let dir = std::path::PathBuf::from(home).join("exam-env").join("exam-recordings");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir)
-}
-
-#[cfg(target_os = "windows")]
-pub fn find_windows_ffmpeg() -> String {
-    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-        let app_ffmpeg = std::path::PathBuf::from(&local_app_data)
-            .join("exam-env")
-            .join("ffmpeg")
-            .join("bin")
-            .join("ffmpeg.exe");
-        if app_ffmpeg.exists() {
-            return app_ffmpeg.to_string_lossy().to_string();
-        }
-        let winget_link = std::path::PathBuf::from(&local_app_data)
-            .join("Microsoft")
-            .join("WinGet")
-            .join("Links")
-            .join("ffmpeg.exe");
-        if winget_link.exists() {
-            return winget_link.to_string_lossy().to_string();
-        }
-        let winget_pkgs = std::path::PathBuf::from(&local_app_data)
-            .join("Microsoft")
-            .join("WinGet")
-            .join("Packages");
-        if let Ok(entries) = std::fs::read_dir(&winget_pkgs) {
-            for entry in entries.flatten() {
-                if entry.file_name().to_string_lossy().starts_with("Gyan.FFmpeg") {
-                    if let Ok(sub) = std::fs::read_dir(entry.path()) {
-                        for s in sub.flatten() {
-                            let exe = s.path().join("bin").join("ffmpeg.exe");
-                            if exe.exists() {
-                                return exe.to_string_lossy().to_string();
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    let c_ffmpeg = std::path::Path::new("C:\\ffmpeg\\bin\\ffmpeg.exe");
-    if c_ffmpeg.exists() {
-        return "C:\\ffmpeg\\bin\\ffmpeg.exe".to_string();
-    }
-    "ffmpeg".to_string()
-}
-
-#[cfg(target_os = "windows")]
-pub fn is_windows_ffmpeg_available() -> bool {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-    let bin = find_windows_ffmpeg();
-    if bin != "ffmpeg" && std::path::Path::new(&bin).exists() {
-        return true;
-    }
-    Command::new("ffmpeg")
-        .creation_flags(CREATE_NO_WINDOW)
-        .arg("-version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
-}
-
-#[cfg(target_os = "windows")]
-pub fn ensure_windows_ffmpeg() {
-    if is_windows_ffmpeg_available() {
-        return;
-    }
-    let ps_script = r#"
-$Host.UI.RawUI.WindowTitle = "Exam Environment - Installing FFmpeg"
-Write-Host "Checking FFmpeg installation for camera recording..." -ForegroundColor Cyan
-$installed = $false
-if (Get-Command winget -ErrorAction SilentlyContinue) {
-    Write-Host "Downloading and installing FFmpeg via WinGet..." -ForegroundColor Yellow
-    winget install --id Gyan.FFmpeg -e --silent --accept-package-agreements --accept-source-agreements
-    if ($LASTEXITCODE -eq 0) { $installed = $true }
-}
-if (-not $installed) {
-    Write-Host "Downloading portable FFmpeg package..." -ForegroundColor Yellow
-    $destDir = Join-Path $env:LOCALAPPDATA "exam-envfmpeg"
-    $binDir = Join-Path $destDir "bin"
-    New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-    $zipPath = Join-Path $env:TEMP "ffmpeg-essentials.zip"
-    $extractPath = Join-Path $env:TEMP "ffmpeg-extract"
-    $ffUrl = "https://www.gyan." + "dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
-    Invoke-WebRequest -Uri $ffUrl -OutFile $zipPath -UseBasicParsing
-    if (Test-Path $extractPath) { Remove-Item -Recurse -Force $extractPath }
-    Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
-    $exe = Get-ChildItem -Path $extractPath -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
-    if ($exe) {
-        Copy-Item $exe.FullName -Destination (Join-Path $binDir "ffmpeg.exe") -Force
-        Write-Host "FFmpeg installed successfully!" -ForegroundColor Green
-    }
-    Remove-Item -Force $zipPath -ErrorAction SilentlyContinue
-    Remove-Item -Recurse -Force $extractPath -ErrorAction SilentlyContinue
-}
-Start-Sleep -Seconds 2
-"#;
-    let _ = Command::new("powershell")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script])
-        .status();
-}
-
-#[cfg(target_os = "windows")]
-#[allow(dead_code)]
-fn _unused_find_windows_ffmpeg_old() -> String {
-    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-        let winget_link = std::path::PathBuf::from(&local_app_data)
-            .join("Microsoft")
-            .join("WinGet")
-            .join("Links")
-            .join("ffmpeg.exe");
-        if winget_link.exists() {
-            return winget_link.to_string_lossy().to_string();
-        }
-        let winget_pkgs = std::path::PathBuf::from(&local_app_data)
-            .join("Microsoft")
-            .join("WinGet")
-            .join("Packages");
-        if let Ok(entries) = std::fs::read_dir(&winget_pkgs) {
-            for entry in entries.flatten() {
-                if entry.file_name().to_string_lossy().starts_with("Gyan.FFmpeg") {
-                    if let Ok(sub) = std::fs::read_dir(entry.path()) {
-                        for s in sub.flatten() {
-                            let exe = s.path().join("bin").join("ffmpeg.exe");
-                            if exe.exists() {
-                                return exe.to_string_lossy().to_string();
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    let c_ffmpeg = std::path::Path::new("C:\\ffmpeg\\bin\\ffmpeg.exe");
-    if c_ffmpeg.exists() {
-        return "C:\\ffmpeg\\bin\\ffmpeg.exe".to_string();
-    }
-    "ffmpeg".to_string()
-}
-
-#[cfg(target_os = "windows")]
-fn get_windows_camera_name(ffmpeg_bin: &str) -> Result<String, String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-    let output = Command::new(ffmpeg_bin)
-        .creation_flags(CREATE_NO_WINDOW)
-        .args(["-list_devices", "true", "-f", "dshow", "-i", "dummy"])
-        .output()
-        .map_err(|e| format!("Failed to run ffmpeg ({ffmpeg_bin}): {e}"))?;
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let mut devices = Vec::new();
-    for line in stderr.lines() {
-        if line.contains("(video)") {
-            if let Some(start) = line.find('"') {
-                if let Some(end) = line[start + 1..].find('"') {
-                    devices.push(line[start + 1..start + 1 + end].to_string());
-                }
-            }
-        }
-    }
-    if let Some(droid) = devices.iter().find(|d| d.to_lowercase().contains("droidcam")) {
-        return Ok(droid.clone());
-    }
-    devices.into_iter().next().ok_or_else(|| "No DirectShow video camera found on Windows".to_string())
-}
-
-fn build_ffmpeg_command() -> Result<Command, String> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-        let ffmpeg_bin = find_windows_ffmpeg();
-        let cam = get_windows_camera_name(&ffmpeg_bin)?;
-        let mut cmd = Command::new(&ffmpeg_bin);
-        cmd.creation_flags(CREATE_NO_WINDOW);
-        cmd.args(["-f", "dshow", "-rtbufsize", "100M", "-i", &format!("video={}", cam)]);
-        Ok(cmd)
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let mut cmd = Command::new("ffmpeg");
-        cmd.args(["-f", "v4l2", "-i", "/dev/video0"]);
-        Ok(cmd)
-    }
+    let mut sys = sysinfo::System::new().unwrap();
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let browsers = ["chrome", "chromium", "firefox", "msedge", "brave", "opera", "vivaldi", "safari"];
+    sys.processes().values().any(|p| {
+        let name = p.name().to_string_lossy().to_lowercase();
+        browsers.iter().any(|&b| name.contains(b))
+    })
 }
 
 #[tauri::command]
 pub fn save_exam_video(filename: String, video_bytes: Vec<u8>) -> Result<String, String> {
-    let dir = get_recordings_dir()?;
+    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    let dir = std::path::PathBuf::from(home).join("exam-env").join("exam-recordings");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file_path = dir.join(filename);
     std::fs::write(&file_path, video_bytes).map_err(|e| e.to_string())?;
     Ok(file_path.to_string_lossy().to_string())
 }
+
 
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
@@ -730,9 +456,11 @@ static RECORDING_PROCESS: Mutex<Option<Child>> = Mutex::new(None);
 
 #[tauri::command]
 pub fn get_camera_frame() -> Result<String, String> {
-    let mut cmd = build_ffmpeg_command()?;
-    let output = cmd
+    // Capture 1 single JPEG frame from /dev/video0 via ffmpeg
+    let output = Command::new("ffmpeg")
         .args([
+            "-f", "v4l2",
+            "-i", "/dev/video0",
             "-frames:v", "1",
             "-vf", "scale=480:-1",
             "-f", "image2pipe",
@@ -745,7 +473,7 @@ pub fn get_camera_frame() -> Result<String, String> {
         .map_err(|e| e.to_string())?;
 
     if output.stdout.is_empty() {
-        return Err("No frame captured from camera".to_string());
+        return Err("No frame captured from /dev/video0".to_string());
     }
 
     let b64 = general_purpose::STANDARD.encode(&output.stdout);
@@ -759,17 +487,21 @@ pub fn start_exam_recording(exam_id: String) -> Result<String, String> {
         return Ok("Already recording".to_string());
     }
 
-    let dir = get_recordings_dir()?;
+    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    let dir = std::path::PathBuf::from(home).join("exam-env").join("exam-recordings");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
     let file_path = dir.join(format!("exam-{}-{}.mp4", exam_id, timestamp));
 
-    let mut cmd = build_ffmpeg_command()?;
-    let child = cmd
+    let child = Command::new("ffmpeg")
         .args([
             "-y",
+            "-f", "v4l2",
+            "-i", "/dev/video0",
             "-c:v", "libx264",
             "-preset", "ultrafast",
             "-pix_fmt", "yuv420p",
