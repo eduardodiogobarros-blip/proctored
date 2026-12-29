@@ -57,7 +57,6 @@ model ExamEnvironmentExam {
 
 type ExamEnvironmentMultipleChoiceQuestionAttempt {
   id             String    @default("")
-  answer         String?
   answers        String[]
   submissionTime DateTime?
 }
