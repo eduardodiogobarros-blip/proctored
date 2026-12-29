@@ -79,7 +79,7 @@ sudo apt install -y ./target/release/bundle/deb/*.deb
 
 ---
 
-## Using a Phone as a Webcam (If No Built-in Webcam Is Available)
+## Using a Phone as a Webcam on Linux (If No Built-in Webcam Is Available)
 
 1. Install **DroidCam** on your phone and connect your computer to the phone's Wi-Fi Hotspot (or the same local Wi-Fi network).
 2. Load the virtual video device and pipe the stream to `/dev/video0`:
@@ -91,4 +91,3 @@ sudo apt install -y ./target/release/bundle/deb/*.deb
    ffmpeg -i http://<PHONE_IP>:<PHONE_PORT>/video -vf format=yuv420p -f v4l2 /dev/video0
    ```
    *(Keep this terminal running while testing the exam, and replace `<PHONE_IP>:<PHONE_PORT>` with the address shown in the DroidCam app, e.g., `192.168.1.190:4747`).*
-
