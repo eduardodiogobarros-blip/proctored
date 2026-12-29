@@ -426,22 +426,128 @@ async fn try_update_url<R: Runtime>(
         })
 }
 
+#[cfg(target_os = "windows")]
+fn has_visible_browser_window() -> bool {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible,
+    };
+
+    unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        unsafe {
+            if IsWindowVisible(hwnd) == 0 {
+                return 1;
+            }
+            let len = GetWindowTextLengthW(hwnd);
+            if len == 0 {
+                return 1;
+            }
+            let mut buf = vec![0u16; (len + 1) as usize];
+            let copied = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+            if copied > 0 {
+                let title = OsString::from_wide(&buf[..copied as usize])
+                    .to_string_lossy()
+                    .to_lowercase();
+                let browser_titles = [
+                    "google chrome",
+                    "microsoft edge",
+                    "mozilla firefox",
+                    "brave",
+                    "opera",
+                    "vivaldi",
+                    "tor browser",
+                ];
+                if browser_titles
+                    .iter()
+                    .any(|&b| title == b || title.ends_with(&format!(" - {b}")) || title.ends_with(&format!(" — {b}")))
+                {
+                    let found = &mut *(lparam as *mut bool);
+                    *found = true;
+                    return 0;
+                }
+            }
+            1
+        }
+    }
+
+    let mut found = false;
+    unsafe {
+        EnumWindows(Some(enum_proc), &mut found as *mut bool as LPARAM);
+    }
+    found
+}
+
+#[cfg(target_os = "windows")]
+fn has_visible_browser_window() -> bool {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible,
+    };
+
+    unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        unsafe {
+            if IsWindowVisible(hwnd) == 0 {
+                return 1;
+            }
+            let len = GetWindowTextLengthW(hwnd);
+            if len == 0 {
+                return 1;
+            }
+            let mut buf = vec![0u16; (len + 1) as usize];
+            let copied = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+            if copied > 0 {
+                let title = OsString::from_wide(&buf[..copied as usize])
+                    .to_string_lossy()
+                    .to_lowercase();
+                let browser_titles = [
+                    "google chrome",
+                    "microsoft edge",
+                    "mozilla firefox",
+                    "brave",
+                    "opera",
+                    "vivaldi",
+                    "tor browser",
+                ];
+                if browser_titles
+                    .iter()
+                    .any(|&b| title == b || title.ends_with(&format!(" - {b}")) || title.ends_with(&format!(" — {b}")))
+                {
+                    let found = &mut *(lparam as *mut bool);
+                    *found = true;
+                    return 0;
+                }
+            }
+            1
+        }
+    }
+
+    let mut found = false;
+    unsafe {
+        EnumWindows(Some(enum_proc), &mut found as *mut bool as LPARAM);
+    }
+    found
+}
+
 #[tauri::command]
 pub fn has_open_browser() -> bool {
-    let mut sys = sysinfo::System::new().unwrap();
-    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-    let browsers = [
-        "chrome", "chromium", "firefox", "msedge",
-        "brave", "opera", "vivaldi", "safari", "arc", "zen"
-    ];
-    sys.processes().values().any(|p| {
-        let name = p.name().to_string_lossy().to_lowercase();
-        if name.contains("webview") || name.contains("crashpad") || name.contains("installer") {
-            return false;
-        }
-        let stem = name.strip_suffix(".exe").unwrap_or(&name);
-        browsers.iter().any(|&b| stem == b)
-    })
+    #[cfg(target_os = "windows")]
+    {
+        return has_visible_browser_window();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mut sys = sysinfo::System::new().unwrap();
+        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        let browsers = ["chrome", "chromium", "firefox", "msedge", "brave", "opera", "vivaldi", "safari"];
+        sys.processes().values().any(|p| {
+            let name = p.name().to_string_lossy().to_lowercase();
+            browsers.iter().any(|&b| name.contains(b))
+        })
+    }
 }
 
 fn get_recordings_dir() -> Result<std::path::PathBuf, String> {
