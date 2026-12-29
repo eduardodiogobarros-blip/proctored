@@ -29,7 +29,7 @@ jobs:
         run: |
           copy sample.env .env
           bun install
-          bun run prisma generate
+          bunx prisma generate --schema=./prisma/schema.prisma
           bun run tauri build
 
       - name: Upload Windows Installers
